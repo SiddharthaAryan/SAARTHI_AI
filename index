@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SAARTHI DDDS v9 – Drowsy Driver Detection System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Chart.js for graphs -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Mediapipe FaceMesh + Camera utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <!-- jsPDF for PDF generation -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #020617;
+      --card: #020818;
+      --border: #1f2937;
+      --accent: #22d3ee;
+      --accent-soft: rgba(34, 211, 238, 0.12);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.25);
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #111827 0, #020617 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    header h1 {
+      font-size: 1.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    header h1 span {
+      color: var(--accent);
+    }
+
+    header .tagline {
+      font-size: 0.86rem;
+      color: var(--muted);
+      max-width: 450px;
+    }
+
+    .warning {
+      font-size: 0.72rem;
+      color: #facc15;
+      margin-bottom: 10px;
+    }
+
+    .warning code {
+      background: rgba(15, 23, 42, 0.8);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 35px rgba(0, 0, 0, 0.7);
+      padding: 14px 16px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: radial-gradient(
+        circle at top left,
+        rgba(34, 211, 238, 0.08),
+        transparent 55%
+      );
+      pointer-events: none;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .card-header h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--muted);
+    }
+
+    .pill.success .dot {
+      background: var(--success);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 1);
+    }
+
+    .pill.danger .dot {
+      background: var(--danger);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 1);
+    }
+
+    .pill.muted .dot {
+      background: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .input-group {
+      flex: 1 1 150px;
+      min-width: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .input-group label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .input-group input {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      padding: 6px 9px;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .input-group input::placeholder {
+      color: #6b7280;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: none;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: radial-gradient(circle at top left, #22d3ee, #06b6d4);
+      color: #020617;
+      box-shadow: 0 10px 22px rgba(8, 47, 73, 0.9);
+      transition: transform 0.06s ease, box-shadow 0.06s ease,
+        filter 0.06s ease;
+      white-space: nowrap;
+    }
+
+    .btn.small {
+      padding: 5px 11px;
+      font-size: 0.72rem;
+    }
+
+    .btn.secondary {
+      background: transparent;
+      color: var(--muted);
+      box-shadow: none;
+      border: 1px solid var(--border);
+    }
+
+    .btn.danger {
+      background: radial-gradient(circle at top left, #ef4444, #b91c1c);
+      color: #fee2e2;
+      box-shadow: 0 12px 26px rgba(185, 28, 28, 0.9);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 6px 15px rgba(8, 47, 73, 0.7);
+    }
+
+    .hint {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .divider {
+      border-top: 1px dashed #111827;
+      margin: 8px 0 10px;
+    }
+
+    .video-wrap {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid #111827;
+      background: #000;
+      overflow: hidden;
+      min-height: 260px;
+      transition: box-shadow 0.2s ease;
+    }
+
+    video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.01; /* visible to browser, invisible to user */
+      pointer-events: none;
+    }
+
+    canvas#outputCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      transform: scaleX(-1);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .overlay-top {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 8px;
+      font-size: 0.75rem;
+      background: linear-gradient(
+        to bottom,
+        rgba(15, 23, 42, 0.95),
+        transparent
+      );
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric-value {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .overlay-bottom {
+      padding: 8px;
+      background: linear-gradient(
+        to top,
+        rgba(15, 23, 42, 0.95),
+        transparent
+      );
+      text-align: center;
+    }
+
+    .banner {
+      display: none;
+      font-size: 1.3rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      padding: 7px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .drowsy-mode {
+      background: radial-gradient(
+        circle at center,
+        var(--danger-soft),
+        rgba(127, 29, 29, 0.9)
+      );
+      color: #fee2e2;
+      border: 2px solid rgba(248, 113, 113, 0.9);
+      text-shadow: 0 0 12px rgba(248, 113, 113, 1);
+      box-shadow: 0 0 40px rgba(248, 113, 113, 0.9);
+    }
+
+    .microsleep-mode {
+      background: radial-gradient(
+        circle at center,
+        rgba(120, 0, 0, 0.9),
+        rgba(15, 23, 42, 0.95)
+      );
+      color: #fee2e2;
+      border: 2px solid rgba(185, 28, 28, 1);
+      text-shadow: 0 0 16px rgba(248, 113, 113, 1);
+      box-shadow: 0 0 55px rgba(248, 113, 113, 0.9);
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      margin-bottom: 4px;
+    }
+
+    .chip {
+      border-radius: 999px;
+      border: 1px solid #111827;
+      padding: 2px 8px;
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    .chip strong {
+      color: var(--accent);
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .meta-row span {
+      border-radius: 999px;
+      border: 1px dashed #111827;
+      padding: 3px 8px;
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    @media (max-width: 540px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .metric-card {
+      border-radius: 10px;
+      border: 1px solid #111827;
+      background: rgba(15, 23, 42, 0.98);
+      padding: 6px 7px;
+      font-size: 0.72rem;
+    }
+
+    .metric-card.danger {
+      background: radial-gradient(circle at top, var(--danger-soft), #020617);
+      border-color: rgba(248, 113, 113, 0.7);
+    }
+
+    .metric-card .label {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 1px;
+    }
+
+    .metric-card .value {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .metric-card .sub {
+      font-size: 0.65rem;
+      color: #6b7280;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      border-radius: 999px;
+      border: 1px solid #111827;
+      padding: 3px 8px;
+      background: rgba(15, 23, 42, 0.98);
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    .badge.danger {
+      color: #fecaca;
+      background: rgba(127, 29, 29, 0.85);
+      border-color: rgba(248, 113, 113, 0.8);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .analytics {
+      margin-top: 12px;
+      display: none;
+    }
+
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .analytics-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .subcard {
+      border-radius: 10px;
+      border: 1px solid #111827;
+      background: rgba(15, 23, 42, 0.98);
+      padding: 7px;
+      font-size: 0.76rem;
+    }
+
+    .subcard h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .subcard pre {
+      max-height: 220px;
+      overflow: auto;
+      background: #020617;
+      border-radius: 8px;
+      border: 1px dashed #111827;
+      padding: 6px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.7rem;
+    }
+
+    .subcard canvas {
+      max-height: 220px !important;
+    }
+
+    footer {
+      margin-top: 12px;
+      font-size: 0.7rem;
+      color: #6b7280;
+      text-align: right;
+    }
+
+    footer span {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>SAARTHI <span>DDDS v9</span></h1>
+        <div class="tagline">
+          1-minute drowsiness & fatigue audit for Indian truck drivers – EAR calibration, PERCLOS, yawns, head nods, gaze drift & fatigue score.
+        </div>
+      </div>
+      <div>
+        <div class="pill">
+          <span class="dot"></span>
+          <span>Mediapipe FaceMesh · Blink & Yawn</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="warning">
+      ⚠ <strong>Note for mobile:</strong> Host this file on <strong>HTTPS</strong> (e.g. GitHub Pages / Netlify) and open in Chrome/Edge/Safari.  
+      Camera will not work from <code>content://</code> / <code>file://</code> paths (e.g. directly from WhatsApp).
+    </div>
+
+    <div class="grid">
+      <!-- Left: Live monitoring -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Live Monitoring</h2>
+          <div class="pill muted" id="sessionStatusPill">
+            <span class="dot"></span>
+            <span id="sessionStatusText">Idle · Calibrate or Start</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="input-group">
+            <label>Owner Email</label>
+            <input id="ownerEmail" type="email" placeholder="owner@example.com" />
+          </div>
+          <div class="input-group">
+            <label>Police Email</label>
+            <input id="policeEmail" type="email" placeholder="neareststation@example.com" />
+          </div>
+          <div class="input-group">
+            <label>Vehicle Number</label>
+            <input id="vehicleId" type="text" value="WB23TRUCK9999" />
+          </div>
+          <div class="input-group">
+            <label>Location</label>
+            <input id="vehicleLocation" type="text" value="NH-44, Near Nagpur, India" />
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn small secondary" id="calibrateBtn">🎯 Calibrate EAR (5s)</button>
+          <button class="btn" id="startBtn"><span>▶</span><span>Start 1-Minute Monitoring</span></button>
+          <button class="btn small secondary" id="resetBtn" disabled>Reset Session</button>
+        </div>
+
+        <div class="hint">
+          On mobile: tap <strong>Calibrate EAR</strong> or <strong>Start</strong> and then allow camera permission.
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="video-wrap" id="videoWrapper">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="outputCanvas"></canvas>
+
+          <div class="overlay">
+            <div class="overlay-top">
+              <div>
+                <div class="metric-label">Time Remaining</div>
+                <div class="metric-value" id="timeRemaining">60 s</div>
+              </div>
+              <div style="text-align: right">
+                <div class="metric-label">Blink Count</div>
+                <div class="metric-value" id="blinkCount">0</div>
+              </div>
+            </div>
+
+            <div class="overlay-bottom">
+              <div class="banner" id="alertBanner">⚠ DROWSINESS / FATIGUE DETECTED</div>
+
+              <div class="status-row">
+                <div class="chip">EAR: <strong id="earLabel">–</strong></div>
+                <div class="chip">State: <strong id="stateLabel">AWAKE</strong></div>
+                <div class="chip">Eye-closed: <strong id="closedMsLabel">0 ms</strong></div>
+              </div>
+              <div class="meta-row">
+                <span id="baselineLabel">Baseline EAR: Not calibrated</span>
+                <span>TDrowsy 500ms · TSleep 1000ms · Micro-sleep &gt; 3000ms</span>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric-card">
+                  <div class="label">Last Sec Blinks</div>
+                  <div class="value" id="lastSecBlinks">0</div>
+                  <div class="sub">Updated every second</div>
+                </div>
+                <div class="metric-card">
+                  <div class="label">Max Blinks / Sec</div>
+                  <div class="value" id="maxBlinksSec">0</div>
+                  <div class="sub">Within this minute</div>
+                </div>
+                <div class="metric-card danger">
+                  <div class="label">Drowsy Seconds</div>
+                  <div class="value" id="drowsySeconds">0</div>
+                  <div class="sub">Any drowsy/micro-sleep</div>
+                </div>
+                <div class="metric-card">
+                  <div class="label">PERCLOS (Live)</div>
+                  <div class="value" id="perclosLive">0%</div>
+                  <div class="sub">% frames eyes closed</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Summary and actions -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Session Summary</h2>
+          <div class="pill muted" id="summaryPill">
+            <span class="dot"></span>
+            <span id="summaryText">No session yet</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="label">Session Start</div>
+            <div class="value" id="sessionStart">–</div>
+          </div>
+          <div class="metric-card">
+            <div class="label">Session End</div>
+            <div class="value" id="sessionEnd">–</div>
+          </div>
+          <div class="metric-card danger">
+            <div class="label">Drowsiness Flag</div>
+            <div class="value" id="drowsyFlag">–</div>
+            <div class="sub">Any drowsy / micro-sleep / high fatigue</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="label">Total Blinks</div>
+            <div class="value" id="totalBlinks">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="label">Avg Blinks / Sec</div>
+            <div class="value" id="avgBlinks">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="label">PERCLOS</div>
+            <div class="value" id="perclosSummary">0%</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="label">Drowsy Blinks</div>
+            <div class="value" id="drowsyBlinkCount">0</div>
+            <div class="sub">&gt; 500 ms closure</div>
+          </div>
+          <div class="metric-card">
+            <div class="label">Yawns</div>
+            <div class="value" id="yawnCountSummary">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="label">Head Nods</div>
+            <div class="value" id="headNodSummary">0</div>
+          </div>
+
+          <div class="metric-card">
+            <div class="label">Gaze Drift Sec</div>
+            <div class="value" id="gazeDriftSummary">0</div>
+          </div>
+          <div class="metric-card danger">
+            <div class="label">Fatigue Score</div>
+            <div class="value" id="fatigueScoreSummary">0</div>
+            <div class="sub">0–100 (Safe &lt; 40, Critical &gt;= 70)</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div>
+          <div class="badge">
+            <span class="dot"></span>
+            <span>Downloads</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn small secondary" id="csvBtn" disabled>⬇ CSV (per-second)</button>
+            <button class="btn small secondary" id="pdfBtn" disabled>⬇ PDF Report</button>
+          </div>
+
+          <div class="badge danger" style="margin-top: 8px;">
+            <span class="dot"></span>
+            <span>Alert Workflow</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn small danger" id="emailBtn" disabled>✉ Prepare Email Payload</button>
+          </div>
+          <div class="hint">
+            Prototype only: Email payload is logged in console. Connect to EmailJS / backend to actually send alerts.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Analytics -->
+    <section class="card analytics" id="analyticsSection">
+      <div class="card-header">
+        <h2>Analytics & Drowsiness Report</h2>
+        <div class="pill success">
+          <span class="dot"></span>
+          <span>Session Completed</span>
+        </div>
+      </div>
+      <div class="analytics-grid">
+        <div class="subcard">
+          <h3>Blink Pattern over Time (Per-second)</h3>
+          <div style="height: 220px;">
+            <canvas id="blinkChart"></canvas>
+          </div>
+        </div>
+        <div class="subcard">
+          <h3>Drowsiness Report (Preview)</h3>
+          <pre id="reportPreview">Run a session to generate a report.</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Built with <span>SAARTHI</span> · Mediapipe FaceMesh + Chart.js + jsPDF.
+    </footer>
+  </div>
+
+  <script>
+    // ----------------- CONFIG -----------------
+    const MONITOR_DURATION_SEC = 60;
+
+    let EAR_BLINK_THRESH = 0.23;
+    const TDROWSY_MS = 500;
+    const TSLEEP_MS = 1000;
+    const MICRO_SLEEP_MS = 3000;
+
+    const MAR_YAWN_THRESH = 0.6;
+    const YAWN_MIN_MS = 800;
+
+    const NOD_DOWN_DELTA_PX = 25;
+    const NOD_UP_DELTA_PX = 5;
+
+    const GAZE_DRIFT_THRESH = 0.05;
+
+    const LEFT_EYE = [33, 160, 158, 133, 153, 144];
+    const RIGHT_EYE = [263, 387, 385, 362, 380, 373];
+    const MOUTH_TOP = 13;
+    const MOUTH_BOTTOM = 14;
+    const MOUTH_LEFT = 78;
+    const MOUTH_RIGHT = 308;
+
+    // ----------------- STATE -----------------
+    let monitoring = false;
+    let calibrating = false;
+
+    let camera = null;
+    let cameraStarted = false;
+
+    let startTimestamp = null;
+    let endTimestamp = null;
+    let startPerfMs = 0;
+    let secondIntervalId = null;
+
+    let cumulativeBlinkCount = 0;
+    let drowsyBlinkCount = 0;
+    let microSleepDetected = false;
+
+    let perSecondData = [];
+    let drowsySecondsSet = new Set();
+    let gazeDriftSecondsSet = new Set();
+
+    let lastEar = 0;
+    let eyeClosed = false;
+    let closedStartMs = null;
+
+    let totalFrames = 0;
+    let closedFrames = 0;
+
+    let baselineEar = null;
+
+    let calibrationSamples = [];
+    let calibrationStartMs = null;
+    const CALIBRATION_DURATION_MS = 5000;
+
+    let mouthOpen = false;
+    let mouthOpenStart = null;
+    let yawnCount = 0;
+
+    let baseNoseY = null;
+    let baseNoseX = null;
+    let lastNoseX = null;
+    let headNodDown = false;
+    let headNodCount = 0;
+
+    let blinkChartInstance = null;
+
+    // ----------------- DOM -----------------
+    const video = document.getElementById("video");
+    const outputCanvas = document.getElementById("outputCanvas");
+    const ctx = outputCanvas.getContext("2d");
+    const videoWrapper = document.getElementById("videoWrapper");
+
+    const calibrateBtn = document.getElementById("calibrateBtn");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const sessionStatusPill = document.getElementById("sessionStatusPill");
+    const sessionStatusText = document.getElementById("sessionStatusText");
+
+    const summaryPill = document.getElementById("summaryPill");
+    const summaryText = document.getElementById("summaryText");
+
+    const timeRemainingEl = document.getElementById("timeRemaining");
+    const blinkCountEl = document.getElementById("blinkCount");
+    const earLabel = document.getElementById("earLabel");
+    const stateLabel = document.getElementById("stateLabel");
+    const closedMsLabel = document.getElementById("closedMsLabel");
+    const baselineLabel = document.getElementById("baselineLabel");
+    const lastSecBlinksEl = document.getElementById("lastSecBlinks");
+    const maxBlinksSecEl = document.getElementById("maxBlinksSec");
+    const drowsySecondsEl = document.getElementById("drowsySeconds");
+    const perclosLiveEl = document.getElementById("perclosLive");
+    const alertBanner = document.getElementById("alertBanner");
+
+    const sessionStartEl = document.getElementById("sessionStart");
+    const sessionEndEl = document.getElementById("sessionEnd");
+    const drowsyFlagEl = document.getElementById("drowsyFlag");
+    const totalBlinksEl = document.getElementById("totalBlinks");
+    const avgBlinksEl = document.getElementById("avgBlinks");
+    const perclosSummaryEl = document.getElementById("perclosSummary");
+    const drowsyBlinkCountEl = document.getElementById("drowsyBlinkCount");
+    const yawnCountSummaryEl = document.getElementById("yawnCountSummary");
+    const headNodSummaryEl = document.getElementById("headNodSummary");
+    const gazeDriftSummaryEl = document.getElementById("gazeDriftSummary");
+    const fatigueScoreSummaryEl = document.getElementById("fatigueScoreSummary");
+
+    const ownerEmailInput = document.getElementById("ownerEmail");
+    const policeEmailInput = document.getElementById("policeEmail");
+    const vehicleIdInput = document.getElementById("vehicleId");
+    const vehicleLocationInput = document.getElementById("vehicleLocation");
+
+    const csvBtn = document.getElementById("csvBtn");
+    const pdfBtn = document.getElementById("pdfBtn");
+    const emailBtn = document.getElementById("emailBtn");
+
+    const analyticsSection = document.getElementById("analyticsSection");
+    const reportPreviewEl = document.getElementById("reportPreview");
+    const blinkChartCanvas = document.getElementById("blinkChart");
+
+    // ----------------- MEDIAPIPE -----------------
+    const faceMesh = new FaceMesh({
+      locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`,
+    });
+
+    faceMesh.setOptions({
+      maxNumFaces: 1,
+      refineLandmarks: true,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+
+    faceMesh.onResults(onResults);
+
+    function ensureCamera() {
+      if (cameraStarted) return;
+      cameraStarted = true;
+
+      camera = new Camera(video, {
+        onFrame: async () => {
+          if (!monitoring && !calibrating) return;
+          await faceMesh.send({ image: video });
+        },
+        width: 640,
+        height: 480,
+      });
+
+      camera.start().catch((err) => {
+        console.error("Camera start error:", err);
+        alert(
+          "Could not start camera. Ensure you opened this page from HTTPS (GitHub Pages / Netlify) and allowed camera permission."
+        );
+      });
+    }
+
+    // ----------------- GEOMETRY HELPERS -----------------
+    function distPx(a, b, width, height) {
+      const dx = (a.x - b.x) * width;
+      const dy = (a.y - b.y) * height;
+      return Math.hypot(dx, dy);
+    }
+
+    function computeEAR(lms, indices, width, height) {
+      const p = indices.map((i) => lms[i]);
+      const v1 = distPx(p[1], p[5], width, height);
+      const v2 = distPx(p[2], p[4], width, height);
+      const h = distPx(p[0], p[3], width, height);
+      return (v1 + v2) / (2 * h + 1e-6);
+    }
+
+    function computeMAR(lms, width, height) {
+      const top = lms[MOUTH_TOP];
+      const bottom = lms[MOUTH_BOTTOM];
+      const left = lms[MOUTH_LEFT];
+      const right = lms[MOUTH_RIGHT];
+      const v = distPx(top, bottom, width, height);
+      const h = distPx(left, right, width, height);
+      return v / (h + 1e-6);
+    }
+
+    function drawEyeOutline(lms, indices, width, height) {
+      ctx.beginPath();
+      indices.forEach((i, idx) => {
+        const p = lms[i];
+        const x = p.x * width;
+        const y = p.y * height;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#22d3ee";
+      ctx.stroke();
+    }
+
+    // ----------------- FACE CALLBACK -----------------
+    function onResults(results) {
+      if (!monitoring && !calibrating) return;
+
+      outputCanvas.width = video.videoWidth || 640;
+      outputCanvas.height = video.videoHeight || 480;
+
+      ctx.save();
+      ctx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+      ctx.translate(outputCanvas.width, 0);
+      ctx.scale(-1, 1);
+      if (results.image) {
+        ctx.drawImage(results.image, 0, 0, outputCanvas.width, outputCanvas.height);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+      if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+        const lms = results.multiFaceLandmarks[0];
+
+        const leftEAR = computeEAR(lms, LEFT_EYE, outputCanvas.width, outputCanvas.height);
+        const rightEAR = computeEAR(lms, RIGHT_EYE, outputCanvas.width, outputCanvas.height);
+        const rawEar = (leftEAR + rightEAR) / 2;
+        lastEar = lastEar === 0 ? rawEar : lastEar * 0.6 + rawEar * 0.4;
+        const ear = lastEar;
+        earLabel.textContent = ear.toFixed(3);
+
+        drawEyeOutline(lms, LEFT_EYE, outputCanvas.width, outputCanvas.height);
+        drawEyeOutline(lms, RIGHT_EYE, outputCanvas.width, outputCanvas.height);
+
+        const nowMs = performance.now();
+
+        // Calibration mode
+        if (calibrating) {
+          if (!calibrationStartMs) {
+            calibrationStartMs = nowMs;
+            calibrationSamples = [];
+          }
+          if (ear > 0.15) calibrationSamples.push(ear);
+          const remaining = Math.max(
+            CALIBRATION_DURATION_MS - (nowMs - calibrationStartMs),
+            0
+          );
+          closedMsLabel.textContent =
+            "Calibrating: " + Math.ceil(remaining / 1000) + " s";
+
+          if (nowMs - calibrationStartMs >= CALIBRATION_DURATION_MS) {
+            finishCalibration();
+          }
+
+          ctx.restore();
+          return;
+        }
+
+        // Monitoring mode
+        if (monitoring) {
+          totalFrames++;
+          if (ear < EAR_BLINK_THRESH) closedFrames++;
+          const perclos = totalFrames > 0 ? (closedFrames / totalFrames) * 100 : 0;
+          perclosLiveEl.textContent = perclos.toFixed(1) + "%";
+
+          // Head pose / gaze drift
+          const nose = lms[1];
+          const noseX = nose.x;
+          const noseY = nose.y;
+          lastNoseX = noseX;
+
+          if (baseNoseY === null || baseNoseX === null) {
+            baseNoseY = noseY;
+            baseNoseX = noseX;
+          }
+
+          const noseDeltaYpx = (noseY - baseNoseY) * outputCanvas.height;
+          const noseDeltaX = Math.abs(noseX - baseNoseX);
+
+          // Head nod detection
+          if (noseDeltaYpx > NOD_DOWN_DELTA_PX && !headNodDown) {
+            headNodDown = true;
+          } else if (noseDeltaYpx < NOD_UP_DELTA_PX && headNodDown) {
+            headNodDown = false;
+            headNodCount++;
+          }
+
+          // Gaze drift
+          if (noseDeltaX > GAZE_DRIFT_THRESH) {
+            const elapsedSec = Math.floor((nowMs - startPerfMs) / 1000);
+            gazeDriftSecondsSet.add(elapsedSec);
+          }
+
+          // Eye state / blink duration
+          if (ear < EAR_BLINK_THRESH) {
+            if (!eyeClosed) {
+              eyeClosed = true;
+              closedStartMs = nowMs;
+            } else {
+              const dur = nowMs - closedStartMs;
+              closedMsLabel.textContent = dur.toFixed(0) + " ms";
+              if (dur >= MICRO_SLEEP_MS && !microSleepDetected) {
+                microSleepDetected = true;
+                triggerBanner("MICRO");
+              }
+            }
+          } else {
+            if (eyeClosed) {
+              const dur = nowMs - closedStartMs;
+              closedMsLabel.textContent = dur.toFixed(0) + " ms";
+
+              cumulativeBlinkCount++;
+              blinkCountEl.textContent = cumulativeBlinkCount;
+
+              let drowsy = false;
+              let state = "AWAKE";
+
+              if (dur > TSLEEP_MS) {
+                drowsy = true;
+                state = "SLEEP-LEVEL";
+              } else if (dur > TDROWSY_MS) {
+                drowsy = true;
+                state = "DROWSY";
+              }
+              stateLabel.textContent = state;
+
+              const elapsedSec = Math.floor((nowMs - startPerfMs) / 1000);
+              if (!perSecondData[elapsedSec]) {
+                perSecondData[elapsedSec] = {
+                  second: elapsedSec,
+                  blinks: cumulativeBlinkCount,
+                  avgEar: ear,
+                  drowsy: false,
+                };
+              }
+              perSecondData[elapsedSec].blinks = cumulativeBlinkCount;
+              perSecondData[elapsedSec].avgEar = ear;
+
+              if (drowsy || dur >= MICRO_SLEEP_MS) {
+                drowsyBlinkCount++;
+                drowsyBlinkCountEl.textContent = drowsyBlinkCount.toString();
+                drowsySecondsSet.add(elapsedSec);
+                perSecondData[elapsedSec].drowsy = true;
+                triggerBanner(dur >= MICRO_SLEEP_MS ? "MICRO" : "DROWSY");
+              }
+
+              eyeClosed = false;
+              closedStartMs = null;
+            } else {
+              closedMsLabel.textContent = "0 ms";
+            }
+          }
+
+          // Yawns (MAR)
+          const mar = computeMAR(lms, outputCanvas.width, outputCanvas.height);
+          if (mar > MAR_YAWN_THRESH) {
+            if (!mouthOpen) {
+              mouthOpen = true;
+              mouthOpenStart = nowMs;
+            }
+          } else {
+            if (mouthOpen) {
+              const openDur = nowMs - mouthOpenStart;
+              if (openDur >= YAWN_MIN_MS) yawnCount++;
+              mouthOpen = false;
+              mouthOpenStart = null;
+            }
+          }
+        }
+      } else {
+        earLabel.textContent = "–";
+      }
+
+      ctx.restore();
+    }
+
+    function triggerBanner(mode) {
+      alertBanner.style.display = "block";
+      alertBanner.classList.remove("drowsy-mode", "microsleep-mode");
+      if (mode === "MICRO") {
+        alertBanner.classList.add("microsleep-mode");
+        alertBanner.textContent = "⛔ MICRO-SLEEP DETECTED";
+        videoWrapper.style.boxShadow = "0 0 55px rgba(248,113,113,0.9)";
+      } else {
+        alertBanner.classList.add("drowsy-mode");
+        alertBanner.textContent = "⚠ DROWSINESS / FATIGUE DETECTED";
+        videoWrapper.style.boxShadow = "0 0 40px rgba(248,113,113,0.9)";
+      }
+    }
+
+    // ----------------- CALIBRATION -----------------
+    function startCalibration() {
+      ensureCamera();
+      if (calibrating) return;
+      calibrating = true;
+      monitoring = false;
+
+      calibrationStartMs = null;
+      calibrationSamples = [];
+      baselineEar = null;
+
+      alertBanner.style.display = "none";
+      videoWrapper.style.boxShadow = "";
+
+      setPill(sessionStatusPill, sessionStatusText, "success", "Calibrating EAR… keep eyes open");
+      stateLabel.textContent = "CALIBRATING";
+      resetBtn.disabled = true;
+      startBtn.disabled = true;
+    }
+
+    function finishCalibration() {
+      calibrating = false;
+      startBtn.disabled = false;
+      resetBtn.disabled = false;
+
+      if (calibrationSamples.length > 0) {
+        const sum = calibrationSamples.reduce((a, b) => a + b, 0);
+        baselineEar = sum / calibrationSamples.length;
+        EAR_BLINK_THRESH = baselineEar * 0.8;
+
+        baselineLabel.textContent =
+          "Baseline EAR: " +
+          baselineEar.toFixed(3) +
+          " · Blink EAR ≈ " +
+          EAR_BLINK_THRESH.toFixed(3);
+
+        setPill(
+          sessionStatusPill,
+          sessionStatusText,
+          "success",
+          "Calibration done · Ready to start"
+        );
+        stateLabel.textContent = "AWAKE";
+        closedMsLabel.textContent = "0 ms";
+      } else {
+        baselineLabel.textContent =
+          "Baseline EAR: calibration failed · using default thresholds";
+        setPill(
+          sessionStatusPill,
+          sessionStatusText,
+          "danger",
+          "Calibration failed · Using defaults"
+        );
+      }
+    }
+
+    // ----------------- MONITORING CONTROL -----------------
+    function startMonitoring() {
+      ensureCamera();
+      if (monitoring) return;
+      monitoring = true;
+      calibrating = false;
+
+      startTimestamp = new Date();
+      endTimestamp = null;
+      startPerfMs = performance.now();
+
+      cumulativeBlinkCount = 0;
+      drowsyBlinkCount = 0;
+      microSleepDetected = false;
+
+      perSecondData = [];
+      drowsySecondsSet.clear();
+      gazeDriftSecondsSet.clear();
+
+      lastEar = 0;
+      eyeClosed = false;
+      closedStartMs = null;
+
+      totalFrames = 0;
+      closedFrames = 0;
+
+      mouthOpen = false;
+      mouthOpenStart = null;
+      yawnCount = 0;
+
+      baseNoseY = null;
+      baseNoseX = null;
+      lastNoseX = null;
+      headNodDown = false;
+      headNodCount = 0;
+
+      alertBanner.style.display = "none";
+      videoWrapper.style.boxShadow = "";
+      stateLabel.textContent = "AWAKE";
+      earLabel.textContent = "–";
+      closedMsLabel.textContent = "0 ms";
+
+      blinkCountEl.textContent = "0";
+      lastSecBlinksEl.textContent = "0";
+      maxBlinksSecEl.textContent = "0";
+      drowsySecondsEl.textContent = "0";
+      perclosLiveEl.textContent = "0%";
+
+      csvBtn.disabled = true;
+      pdfBtn.disabled = true;
+      emailBtn.disabled = true;
+
+      analyticsSection.style.display = "none";
+      reportPreviewEl.textContent = "Run a session to generate a report.";
+      if (blinkChartInstance) {
+        blinkChartInstance.destroy();
+        blinkChartInstance = null;
+      }
+
+      setPill(
+        sessionStatusPill,
+        sessionStatusText,
+        "success",
+        "Monitoring in progress…"
+      );
+      setPill(summaryPill, summaryText, "muted", "Session in progress…");
+
+      sessionStartEl.textContent = startTimestamp.toLocaleString();
+      sessionEndEl.textContent = "–";
+      drowsyFlagEl.textContent = "–";
+      totalBlinksEl.textContent = "0";
+      avgBlinksEl.textContent = "0";
+      perclosSummaryEl.textContent = "0%";
+      drowsyBlinkCountEl.textContent = "0";
+      yawnCountSummaryEl.textContent = "0";
+      headNodSummaryEl.textContent = "0";
+      gazeDriftSummaryEl.textContent = "0";
+      fatigueScoreSummaryEl.textContent = "0";
+
+      resetBtn.disabled = false;
+
+      // second-level timer
+      const startMs = performance.now();
+      secondIntervalId = setInterval(() => {
+        const elapsedSec = Math.floor((performance.now() - startMs) / 1000);
+        const remaining = Math.max(MONITOR_DURATION_SEC - elapsedSec, 0);
+        timeRemainingEl.textContent = remaining + " s";
+
+        if (!perSecondData[elapsedSec]) {
+          perSecondData[elapsedSec] = {
+            second: elapsedSec,
+            blinks: cumulativeBlinkCount,
+            avgEar: lastEar,
+            drowsy: false,
+          };
+        }
+
+        const prevBlinks =
+          elapsedSec === 0 ? 0 : perSecondData[elapsedSec - 1]?.blinks || 0;
+        const bThisSec = cumulativeBlinkCount - prevBlinks;
+        lastSecBlinksEl.textContent = bThisSec;
+
+        const currentMax = parseInt(maxBlinksSecEl.textContent || "0", 10);
+        if (bThisSec > currentMax) {
+          maxBlinksSecEl.textContent = bThisSec.toString();
+        }
+
+        drowsySecondsEl.textContent = drowsySecondsSet.size.toString();
+
+        if (remaining <= 0) {
+          stopMonitoring();
+        }
+      }, 1000);
+    }
+
+    function stopMonitoring() {
+      if (!monitoring) return;
+      monitoring = false;
+      if (secondIntervalId) clearInterval(secondIntervalId);
+
+      const endMs = startTimestamp.getTime() + MONITOR_DURATION_SEC * 1000;
+      endTimestamp = new Date(endMs);
+      sessionEndEl.textContent = endTimestamp.toLocaleString();
+
+      for (let s = 0; s <= MONITOR_DURATION_SEC; s++) {
+        if (!perSecondData[s]) {
+          perSecondData[s] = {
+            second: s,
+            blinks: cumulativeBlinkCount,
+            avgEar: lastEar,
+            drowsy: false,
+          };
+        }
+      }
+
+      finalizeSession();
+    }
+
+    function resetSession() {
+      if (monitoring) stopMonitoring();
+
+      monitoring = false;
+      calibrating = false;
+
+      setPill(
+        sessionStatusPill,
+        sessionStatusText,
+        "muted",
+        "Idle · Calibrate or Start"
+      );
+      setPill(summaryPill, summaryText, "muted", "No session yet");
+
+      alertBanner.style.display = "none";
+      videoWrapper.style.boxShadow = "";
+      timeRemainingEl.textContent = MONITOR_DURATION_SEC + " s";
+      blinkCountEl.textContent = "0";
+      lastSecBlinksEl.textContent = "0";
+      maxBlinksSecEl.textContent = "0";
+      drowsySecondsEl.textContent = "0";
+      perclosLiveEl.textContent = "0%";
+      earLabel.textContent = "–";
+      stateLabel.textContent = "AWAKE";
+      closedMsLabel.textContent = "0 ms";
+
+      sessionStartEl.textContent = "–";
+      sessionEndEl.textContent = "–";
+      drowsyFlagEl.textContent = "–";
+      totalBlinksEl.textContent = "0";
+      avgBlinksEl.textContent = "0";
+      perclosSummaryEl.textContent = "0%";
+      drowsyBlinkCountEl.textContent = "0";
+      yawnCountSummaryEl.textContent = "0";
+      headNodSummaryEl.textContent = "0";
+      gazeDriftSummaryEl.textContent = "0";
+      fatigueScoreSummaryEl.textContent = "0";
+
+      csvBtn.disabled = true;
+      pdfBtn.disabled = true;
+      emailBtn.disabled = true;
+
+      analyticsSection.style.display = "none";
+      reportPreviewEl.textContent = "Run a session to generate a report.";
+      if (blinkChartInstance) {
+        blinkChartInstance.destroy();
+        blinkChartInstance = null;
+      }
+
+      resetBtn.disabled = true;
+    }
+
+    // ----------------- FATIGUE SCORE & FINALIZE -----------------
+    function computeFatigueScore(
+      perclos,
+      blinkRate,
+      drowsyBlinkCount,
+      microSleepFlag,
+      yawnCount,
+      headNodCount,
+      gazeDriftSeconds
+    ) {
+      const clamp = (x) => Math.max(0, Math.min(1, x));
+      const nPERCLOS = clamp((perclos - 20) / 50);
+      const nBlinkRate = clamp((blinkRate - 15) / 25);
+      const nDrowsy = clamp(drowsyBlinkCount / 10);
+      const nMicro = microSleepFlag ? 1 : 0;
+      const nYawns = clamp(yawnCount / 5);
+      const nNods = clamp(headNodCount / 5);
+      const nGaze = clamp(gazeDriftSeconds / MONITOR_DURATION_SEC);
+
+      const score =
+        100 *
+        (0.35 * nPERCLOS +
+          0.15 * nBlinkRate +
+          0.15 * nDrowsy +
+          0.2 * nMicro +
+          0.075 * nYawns +
+          0.075 * nNods +
+          0.075 * nGaze);
+
+      return Math.round(score);
+    }
+
+    function finalizeSession() {
+      const anyDrowsy = drowsySecondsSet.size > 0 || microSleepDetected;
+      const perclos = totalFrames > 0 ? (closedFrames / totalFrames) * 100 : 0;
+      const blinkRate = cumulativeBlinkCount / MONITOR_DURATION_SEC;
+      const gazeDriftSeconds = gazeDriftSecondsSet.size;
+
+      const fatigueScore = computeFatigueScore(
+        perclos,
+        blinkRate,
+        drowsyBlinkCount,
+        microSleepDetected,
+        yawnCount,
+        headNodCount,
+        gazeDriftSeconds
+      );
+
+      totalBlinksEl.textContent = cumulativeBlinkCount.toString();
+      avgBlinksEl.textContent = blinkRate.toFixed(2);
+      perclosSummaryEl.textContent = perclos.toFixed(1) + "%";
+      drowsyBlinkCountEl.textContent = drowsyBlinkCount.toString();
+      yawnCountSummaryEl.textContent = yawnCount.toString();
+      headNodSummaryEl.textContent = headNodCount.toString();
+      gazeDriftSummaryEl.textContent = gazeDriftSeconds.toString();
+      fatigueScoreSummaryEl.textContent = fatigueScore.toString();
+
+      drowsyFlagEl.textContent =
+        anyDrowsy || fatigueScore >= 40 ? "YES" : "NO";
+
+      setPill(
+        sessionStatusPill,
+        sessionStatusText,
+        anyDrowsy || fatigueScore >= 40 ? "danger" : "success",
+        anyDrowsy || fatigueScore >= 40
+          ? "Completed · Drowsiness / Fatigue detected"
+          : "Completed · Safe"
+      );
+
+      setPill(
+        summaryPill,
+        summaryText,
+        anyDrowsy || fatigueScore >= 40 ? "danger" : "success",
+        anyDrowsy || fatigueScore >= 40
+          ? "Alert generated · High fatigue risk"
+          : "No high-fatigue events"
+      );
+
+      csvBtn.disabled = false;
+      pdfBtn.disabled = false;
+      emailBtn.disabled = false;
+
+      analyticsSection.style.display = "block";
+
+      const reportText = buildReportText(anyDrowsy, perclos, fatigueScore);
+      reportPreviewEl.textContent = reportText;
+
+      buildBlinkChart();
+      analyticsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // ----------------- REPORT TEXT -----------------
+    function buildReportText(anyDrowsy, perclos, fatigueScore) {
+      const vehicleId = vehicleIdInput.value || "UNKNOWN-VEHICLE";
+      const location = vehicleLocationInput.value || "UNKNOWN-LOCATION";
+      const ownerEmail = ownerEmailInput.value || "owner@unknown";
+      const policeEmail = policeEmailInput.value || "police@unknown";
+
+      const drowsySecondsList = Array.from(drowsySecondsSet).sort(
+        (a, b) => a - b
+      );
+      const gazeDriftSeconds = gazeDriftSecondsSet.size;
+
+      let fatigueBand = "SAFE";
+      if (fatigueScore >= 70) fatigueBand = "CRITICAL";
+      else if (fatigueScore >= 40) fatigueBand = "CAUTION";
+
+      const blinkRatePerMin =
+        (cumulativeBlinkCount / MONITOR_DURATION_SEC) * 60;
+      const blinkRateSafe =
+        blinkRatePerMin >= 10 && blinkRatePerMin <= 25;
+
+      let t = "";
+      t += "DROWSY DRIVER DETECTION SYSTEM (DDDS) REPORT\n";
+      t += "=============================================\n\n";
+      t += `Vehicle ID       : ${vehicleId}\n`;
+      t += `Approx Location  : ${location}\n`;
+      t += `Monitoring Start : ${startTimestamp.toLocaleString()}\n`;
+      t += `Monitoring End   : ${endTimestamp.toLocaleString()}\n`;
+      t += `Window Length    : ${MONITOR_DURATION_SEC} seconds\n\n`;
+
+      t += `Total Blinks           : ${cumulativeBlinkCount}\n`;
+      t += `Avg Blinks / Sec       : ${(cumulativeBlinkCount / MONITOR_DURATION_SEC).toFixed(
+        2
+      )}\n`;
+      t += `Blink Rate / Minute    : ${blinkRatePerMin.toFixed(
+        1
+      )} blinks/min\n`;
+      t += `Blink Rate Safety Band : ${
+        blinkRateSafe
+          ? "WITHIN SAFE RANGE (≈10–25/min)"
+          : "OUTSIDE SAFE RANGE"
+      }\n`;
+      t += `PERCLOS                : ${perclos.toFixed(1)} %\n`;
+      t += `Drowsy Blinks          : ${drowsyBlinkCount} (closure > 500 ms)\n`;
+      t += `Yawns                  : ${yawnCount}\n`;
+      t += `Head Nods              : ${headNodCount}\n`;
+      t += `Gaze Drift Sec         : ${gazeDriftSeconds}\n`;
+      t += `Micro-Sleep Flag       : ${
+        microSleepDetected ? "YES" : "NO"
+      } (closure > 3000 ms)\n`;
+      t += `Drowsiness Flag        : ${anyDrowsy ? "YES" : "NO"}\n`;
+      if (drowsySecondsList.length > 0) {
+        t += `Drowsy Seconds         : ${drowsySecondsList.join(", ")}\n`;
+      } else {
+        t += "Drowsy Seconds         : None detected\n";
+      }
+      t += "\n";
+
+      t += `Fatigue Score          : ${fatigueScore} / 100\n`;
+      t += `Fatigue Band           : ${fatigueBand} (SAFE < 40, CAUTION 40–69, CRITICAL ≥ 70)\n\n`;
+
+      t += "INTERPRETATION OF FLAGS\n";
+      t += "-----------------------\n";
+      t += "1. DROWSINESS (Blink-level)\n";
+      t +=
+        "   - A blink is marked as 'drowsy' when eye-closure duration is between 500 ms and 1000 ms.\n";
+      t +=
+        "   - This indicates early fatigue and slowed eyelid behaviour but not full sleep.\n\n";
+
+      t += "2. SLEEP-LEVEL BLINK\n";
+      t +=
+        "   - A blink is marked as 'sleep-level' when closure duration exceeds 1000 ms but is less than 3000 ms.\n";
+      t +=
+        "   - This is a strong warning zone where the driver is on the verge of sleep.\n\n";
+
+      t += "3. MICRO-SLEEP\n";
+      t +=
+        "   - Eyes remain continuously closed for more than 3000 ms (3 seconds).\n";
+      t +=
+        "   - This is treated as the driver actually falling asleep briefly.\n";
+      t +=
+        "   - Even a single micro-sleep event should be considered safety-critical.\n\n";
+
+      t += "4. FATIGUE (Combined Risk)\n";
+      t +=
+        "   - The Fatigue Score (0–100) combines PERCLOS, blink rate, drowsy/sleep-level blinks,\n";
+      t +=
+        "     micro-sleeps, yawns, head nods and gaze drift seconds.\n";
+      t += "   - SAFE: Fatigue Score < 40\n";
+      t += "   - CAUTION: 40 ≤ Fatigue Score < 70\n";
+      t += "   - CRITICAL: Fatigue Score ≥ 70\n\n";
+
+      t += "5. BLINK RATE SAFETY\n";
+      t +=
+        "   - Normal awake blink rate is typically around 15–20 blinks per minute.\n";
+      t +=
+        "   - DDDS considers ~10–25 blinks per minute as a 'safe band'.\n";
+      t +=
+        "   - Very low blink rate may indicate staring and cognitive fatigue.\n";
+      t +=
+        "   - Very high blink rate with long closures may indicate heavy drowsiness.\n\n";
+
+      if (blinkRateSafe && !anyDrowsy && fatigueScore < 40 && !microSleepDetected) {
+        t += "OVERALL 1-MINUTE JUDGEMENT: SAFE\n";
+        t += "- Blink rate is within the safe band.\n";
+        t +=
+          "- No drowsy blinks, sleep-level blinks or micro-sleeps of concern were detected.\n";
+        t +=
+          "- PERCLOS and fatigue indicators remain within normal limits.\n\n";
+      } else {
+        t += "OVERALL 1-MINUTE JUDGEMENT: UNSAFE / FATIGUE RISK\n";
+        t +=
+          "- Blink rate and/or blink durations and PERCLOS suggest drowsiness or fatigue.\n";
+        if (!blinkRateSafe)
+          t +=
+            "- Blink rate is outside the safe band (either too low or too high).\n";
+        if (anyDrowsy)
+          t +=
+            "- One or more drowsy / sleep-level blinks were observed.\n";
+        if (microSleepDetected)
+          t += "- At least one micro-sleep event occurred.\n";
+        if (fatigueScore >= 40)
+          t += `- Fatigue Score is in the ${fatigueBand} zone.\n`;
+        t += "\n";
+      }
+
+      t += "Operational Recommendation:\n";
+      t +=
+        "- If 'Drowsiness Flag' is YES or Fatigue Score ≥ 40 (CAUTION/CRITICAL),\n";
+      t +=
+        "  the fleet owner and nearest police station should treat this as a safety-critical event\n";
+      t +=
+        "  and contact the driver immediately, advising a rest break.\n\n";
+
+      t += "Owner Email : " + ownerEmail + "\n";
+      t += "Police Email: " + policeEmail + "\n";
+
+      return t;
+    }
+
+    // ----------------- CHART -----------------
+    function buildBlinkChart() {
+      const labels = perSecondData.map((row) => row.second);
+      const cumulativeBlinks = perSecondData.map((row) => row.blinks);
+
+      if (blinkChartInstance) blinkChartInstance.destroy();
+
+      blinkChartInstance = new Chart(
+        blinkChartCanvas.getContext("2d"),
+        {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Cumulative Blinks",
+                data: cumulativeBlinks,
+                borderWidth: 2,
+                fill: false,
+                tension: 0.15,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: {
+                ticks: { color: "#9ca3af" },
+                grid: { color: "#111827" },
+                title: { display: true, text: "Time (seconds)", color: "#9ca3af" },
+              },
+              y: {
+                ticks: { color: "#9ca3af" },
+                grid: { color: "#111827" },
+                title: {
+                  display: true,
+                  text: "Cumulative Blink Count",
+                  color: "#9ca3af",
+                },
+              },
+            },
+            plugins: {
+              legend: { labels: { color: "#e5e7eb" } },
+            },
+          },
+        }
+      );
+    }
+
+    // ----------------- FILE HELPERS -----------------
+    function baseFilename() {
+      const id = (vehicleIdInput.value || "VEHICLE").replace(
+        /[^a-zA-Z0-9\-]/g,
+        "_"
+      );
+      const d = startTimestamp;
+      const ts =
+        d.getFullYear() +
+        String(d.getMonth() + 1).padStart(2, "0") +
+        String(d.getDate()).padStart(2, "0") +
+        "_" +
+        String(d.getHours()).padStart(2, "0") +
+        String(d.getMinutes()).padStart(2, "0") +
+        String(d.getSeconds()).padStart(2, "0");
+      return "drowsiness_" + id + "_" + ts;
+    }
+
+    function downloadText(filename, content) {
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadCsv() {
+      let csv = "second,cumulative_blinks,avg_ear,drowsy_flag\n";
+      perSecondData.forEach((row) => {
+        csv += `${row.second},${row.blinks},${row.avgEar.toFixed(
+          4
+        )},${row.drowsy ? 1 : 0}\n`;
+      });
+      downloadText(baseFilename() + "_per_second.csv", csv);
+    }
+
+    async function downloadPdf() {
+      const perclos = totalFrames > 0 ? (closedFrames / totalFrames) * 100 : 0;
+      const anyDrowsy = drowsySecondsSet.size > 0 || microSleepDetected;
+      const blinkRate = cumulativeBlinkCount / MONITOR_DURATION_SEC;
+      const gazeDriftSeconds = gazeDriftSecondsSet.size;
+
+      const fatigueScore = computeFatigueScore(
+        perclos,
+        blinkRate,
+        drowsyBlinkCount,
+        microSleepDetected,
+        yawnCount,
+        headNodCount,
+        gazeDriftSeconds
+      );
+
+      const reportText = buildReportText(anyDrowsy, perclos, fatigueScore);
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
+
+      const marginLeft = 10;
+      const maxWidth = 190;
+
+      // Title
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(16);
+      doc.text(
+        "SAARTHI – Drowsy Driver Detection Report",
+        marginLeft,
+        15
+      );
+
+      // Subtitle
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(90);
+      doc.text(
+        "1-minute Driver Fatigue Assessment (Blink rate, PERCLOS, yawns, head nods, gaze drift)",
+        marginLeft,
+        21
+      );
+
+      // Summary box
+      let y = 28;
+      doc.setDrawColor(180);
+      doc.setFillColor(245);
+      doc.roundedRect(marginLeft, y, 190, 32, 2, 2, "S");
+
+      const vehicleId = vehicleIdInput.value || "UNKNOWN-VEHICLE";
+      const location = vehicleLocationInput.value || "UNKNOWN-LOCATION";
+
+      y += 7;
+      doc.setTextColor(30);
+      doc.text(`Vehicle: ${vehicleId}`, marginLeft + 2, y);
+      doc.text(`Location: ${location}`, marginLeft + 100, y);
+
+      y += 5;
+      doc.text(
+        `Start: ${startTimestamp.toLocaleString()}`,
+        marginLeft + 2,
+        y
+      );
+
+      y += 5;
+      doc.text(
+        `End:   ${endTimestamp.toLocaleString()}`,
+        marginLeft + 2,
+        y
+      );
+
+      y += 5;
+      const drowsyLabel = anyDrowsy ? "YES" : "NO";
+      const microLabel = microSleepDetected ? "YES" : "NO";
+      doc.text(
+        `Fatigue Score: ${fatigueScore}/100   Drowsiness: ${drowsyLabel}   Micro-sleep: ${microLabel}`,
+        marginLeft + 2,
+        y
+      );
+
+      // Detailed report text
+      y += 10;
+      doc.setTextColor(0);
+      doc.setFontSize(10);
+      const lines = doc.splitTextToSize(reportText, maxWidth);
+      lines.forEach((line) => {
+        if (y > 280) {
+          doc.addPage();
+          y = 15;
+        }
+        doc.text(line, marginLeft, y);
+        y += 4;
+      });
+
+      // Page 2: Blink graph
+      if (blinkChartCanvas) {
+        doc.addPage();
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.setTextColor(0);
+        doc.text("Blink Pattern (Per-second)", marginLeft, 15);
+
+        const imgData = blinkChartCanvas.toDataURL("image/png", 1.0);
+        const imgWidth = 180;
+        const imgHeight =
+          (blinkChartCanvas.height / blinkChartCanvas.width) * imgWidth;
+
+        doc.addImage(imgData, "PNG", marginLeft + 5, 22, imgWidth, imgHeight);
+
+        doc.setFontSize(9);
+        doc.setTextColor(90);
+        doc.text(
+          "Graph: cumulative blink count vs time (0–60 seconds). Use along with PERCLOS & fatigue score.",
+          marginLeft,
+          22 + imgHeight + 6
+        );
+      }
+
+      const filename = baseFilename() + "_report.pdf";
+      doc.save(filename);
+    }
+
+    function sendEmailPayload() {
+      const perclos = totalFrames > 0 ? (closedFrames / totalFrames) * 100 : 0;
+      const anyDrowsy = drowsySecondsSet.size > 0 || microSleepDetected;
+      const blinkRate = cumulativeBlinkCount / MONITOR_DURATION_SEC;
+      const gazeDriftSeconds = gazeDriftSecondsSet.size;
+
+      const fatigueScore = computeFatigueScore(
+        perclos,
+        blinkRate,
+        drowsyBlinkCount,
+        microSleepDetected,
+        yawnCount,
+        headNodCount,
+        gazeDriftSeconds
+      );
+
+      const reportText = buildReportText(anyDrowsy, perclos, fatigueScore);
+
+      let csv = "second,cumulative_blinks,avg_ear,drowsy_flag\n";
+      perSecondData.forEach((row) => {
+        csv += `${row.second},${row.blinks},${row.avgEar.toFixed(
+          4
+        )},${row.drowsy ? 1 : 0}\n`;
+      });
+
+      console.log("=== EMAIL PAYLOAD (prototype) ===");
+      console.log("To:", ownerEmailInput.value, policeEmailInput.value);
+      console.log("Subject:", "Drowsiness Alert – Vehicle " + (vehicleIdInput.value || "UNKNOWN"));
+      console.log("Body:\n", reportText);
+      console.log("CSV attachment:\n", csv);
+
+      alert(
+        "Email payload (report + CSV) has been logged to console.\n\nWire this button to EmailJS / backend to actually send alerts."
+      );
+    }
+
+    // ----------------- UTIL -----------------
+    function setPill(pill, textEl, type, text) {
+      pill.classList.remove("danger", "success", "muted");
+      pill.classList.add(
+        type === "danger" ? "danger" : type === "success" ? "success" : "muted"
+      );
+      textEl.textContent = text;
+    }
+
+    // ----------------- EVENTS -----------------
+    calibrateBtn.addEventListener("click", startCalibration);
+    startBtn.addEventListener("click", startMonitoring);
+    resetBtn.addEventListener("click", resetSession);
+    csvBtn.addEventListener("click", downloadCsv);
+    pdfBtn.addEventListener("click", downloadPdf);
+    emailBtn.addEventListener("click", sendEmailPayload);
+  </script>
+</body>
+</html>
